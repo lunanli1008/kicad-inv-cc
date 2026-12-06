@@ -1,2 +1,5 @@
 kicad-python
 fastmcp
+numpy
+matplotlib  # optional, only for --png pictures
+pytest  # optional, tests

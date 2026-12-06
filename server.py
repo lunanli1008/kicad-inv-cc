@@ -95,5 +95,44 @@ def run_drc(board_path: str) -> str:
     violations = report.get("violations", [])
     return f"DRC completed: {len(violations)} violation(s) found."
 
+@mcp.tool
+def plan_free_space(
+    side: str = "F",
+    grid_mm: float = 0.5,
+    clearance_mm: float = 0.5,
+    edge_clearance_mm: float = 1.0,
+    min_side_mm: float = 5.0,
+    fill_factor: float = 1.6,
+    block: str = "locked",
+    group_by: str = "sheet",
+    fixed_refs: list[str] | None = None,
+    groups: dict[str, str] | None = None,
+) -> str:
+    """Find free placement area and match it to component clusters.
+
+    Fixed = locked footprints (plus fixed_refs) and keepout rule areas. The board
+    outline (Edge.Cuts) minus fixed parts, clearance and edge clearance is split
+    into disjoint rectangles, largest first; strips narrower than min_side_mm are
+    discarded. Clusters (by schematic sheet, or reference prefix, or explicit
+    groups {ref: name}) get their courtyard area x fill_factor and are matched to
+    the smallest free rectangle that fits.
+
+    side: "F" or "B" (through-hole parts block both sides)
+    block: "locked" = only fixed parts block (planning), "all" = every placed part blocks
+    Returns JSON: areas, ranked free_rects (x, y = top-left in mm), clusters, matches.
+    """
+    import json
+    import board_extract
+    import freespace
+
+    outline, obstacles, parts, meta = board_extract.extract(
+        fixed_refs=fixed_refs, group_by=group_by, groups=groups, block=block)
+    report = freespace.analyze(
+        outline, obstacles, parts, side=side, res=grid_mm, clearance_mm=clearance_mm,
+        edge_clearance_mm=edge_clearance_mm, min_side_mm=min_side_mm,
+        fill_factor=fill_factor)
+    return json.dumps({"board": meta, **freespace.public(report)}, indent=1)
+
+
 if __name__ == "__main__":
     mcp.run()  # stdio transport — what Claude Desktop expects
