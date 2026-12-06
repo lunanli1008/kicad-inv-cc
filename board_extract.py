@@ -182,11 +182,17 @@ def _cluster_name(fp, group_by: str, groups: dict[str, str]) -> str:
         return groups[ref]
     if group_by == "prefix":
         return "".join(ch for ch in ref if ch.isalpha()) or "?"
-    try:
-        name = fp.symbol_sheet_name
-    except Exception:
-        name = ""
-    return name or "root"
+    # Prefer the sheet *file* name: imported projects (e.g. from Altium) often have
+    # placeholder sheet names like "/Designator_1/", while the file says what it is.
+    fname = getattr(fp, "symbol_sheet_filename", "") or ""
+    sname = (getattr(fp, "symbol_sheet_name", "") or "").strip("/")
+    if fname:
+        stem = fname.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+        stem = stem[:-len(".kicad_sch")] if stem.endswith(".kicad_sch") else stem
+        if sname == "":  # root sheet
+            return "root"
+        return stem
+    return sname or "root"
 
 
 def _inside(loops: list[Loop], x: float, y: float) -> bool:
